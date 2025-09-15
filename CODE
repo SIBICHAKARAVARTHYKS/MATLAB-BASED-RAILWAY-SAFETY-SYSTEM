@@ -1,0 +1,96 @@
+% Load YOLO v3 Object Detector (darknet53-coco is more accurate)
+detector = yolov3ObjectDetector('darknet53-coco');
+
+% Initialize the webcam or video feed
+cam = webcam;
+
+% Set the motion detection threshold
+threshold = 25; 
+
+% Capture the first frame (background reference)
+referenceFrame = rgb2gray(snapshot(cam));
+
+% Variable to track if motion has been detected
+motionDetected = false;
+
+while true
+    % Capture the current frame
+    currentFrame = snapshot(cam);
+    
+    % Convert the current frame to grayscale
+    grayFrame = rgb2gray(currentFrame);
+    
+    % Compute the absolute difference between the reference frame and current frame
+    diffFrame = abs(double(grayFrame) - double(referenceFrame));
+    
+    % Threshold the difference to detect motion
+    motionMask = diffFrame > threshold;
+    
+    % Check if motion is detected (any pixel exceeds the threshold)
+    if any(motionMask(:)) && ~motionDetected
+        % Motion detected for the first time
+        motionDetected = true;
+        
+        % Create a figure with 4x8 layout
+        figure;
+        
+        % Display the captured frame (original color image) in the first section
+        subplot(2, 2, 1);
+        imshow(currentFrame);
+        title('Captured Original Image','Color','red','VerticalAlignment','bottom','FontName','timesnewroman');
+        
+        % Convert the captured image to grayscale
+        capturedGrayFrame = rgb2gray(currentFrame);
+        
+        % Display the grayscale captured image in the second section
+        subplot(2, 2, 2);
+        imshow(capturedGrayFrame);
+        title('Captured Grayscale Image','Color','red','VerticalAlignment','bottom','FontName','timesnewroman');
+        
+        %% Object Detection Part: YOLOv3 Detection for Humans and Animals
+        
+        % Detect objects using YOLOv3 (human, elephant, tiger, cow)
+        [bboxes, scores, labels] = detect(detector, currentFrame);
+        
+        % Filter detections to only show specific classes
+        detectedLabels = {'person', 'elephant', 'tiger','cow','dog','cat','monkey','deer','lion'};
+        
+        % Initialize processed image as the original image
+        processedImage = currentFrame;
+        detectedObjectName = '';
+        
+        % Loop over detected objects
+        for i = 1:numel(labels)
+            if ismember(labels(i), detectedLabels)
+                % Annotate detected object in the image
+                processedImage = insertObjectAnnotation(currentFrame, 'rectangle', bboxes(i,:), char(labels(i)), 'LineWidth',3, 'Color', 'green');
+                
+                % Store the detected object name
+                detectedObjectName = char(labels(i));
+                
+                % Break after first detection to avoid multiple detections
+                break;
+            end
+        end
+        
+        % Display the processed image with annotations in the third section
+        subplot(2, 2, 3);
+        imshow(processedImage);
+        title('Processed Image with Object Detection','Color','red','VerticalAlignment','bottom','FontName','timesnewroman');
+        
+        % Display the detected object name in the fourth section
+        subplot(2, 2, 4);
+        text(0.5, 0.5, detectedObjectName, 'FontSize', 22, 'Color', 'red','EdgeColor','black','HorizontalAlignment', 'center','FontName','timesnewroman','BackgroundColor','white');
+        title('Detected Object','Color','red','VerticalAlignment','bottom','FontName','timesnewroman');
+        axis off;
+        
+        % Break out of the loop after detection and capture
+        break;
+    end
+    
+    % Pause to reduce CPU usage
+    pause(0.1);
+end
+
+% Clear the camera object after capturing the image
+clear cam;
